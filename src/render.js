@@ -1,5 +1,5 @@
 import { EXHAUSTED_BELOW, MAX_STAMINA } from "./game/actions.js";
-import { RING_RADIUS, ROUND_STEPS } from "./game/rules.js";
+import { DEFAULT_ARENA, RING_RADIUS } from "./game/rules.js";
 
 const WIDTH = 960;
 const HEIGHT = 640;
@@ -618,7 +618,9 @@ export function createRenderer(canvas) {
   }
 
   function drawClock(world) {
-    const remaining = Math.ceil((ROUND_STEPS - world.roundStep) / 60);
+    // Online-Gäste bekommen keine Arena mitgeschickt, dort gilt immer die normale.
+    const { shrinkAfter } = world.arena ?? DEFAULT_ARENA;
+    const remaining = Math.ceil((shrinkAfter - world.roundStep) / 60);
     if (remaining > 0) outlinedText(String(remaining), WIDTH / 2, 56, 34, remaining <= 10 ? "#ff8a5c" : "#fff4dc");
     else outlinedText("Plattform schrumpft!", WIDTH / 2, 56, 24, "#ff8a5c");
   }
@@ -689,7 +691,9 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
     ctx.restore();
 
-    world.fighters.forEach((f, i) => drawPanel(i, labels.names[i], f, world.scores[f.team]));
+    // Zu zweit gegen einen stehen beide Gegner rechts untereinander.
+    const duo = world.fighters.length === 3 && world.fighters[1].team === world.fighters[2].team;
+    world.fighters.forEach((f, i) => drawPanel(duo && i === 2 ? 3 : i, labels.names[i], f, world.scores[f.team]));
     drawClock(world);
     drawBanner(world, labels);
     drawNotices(now);

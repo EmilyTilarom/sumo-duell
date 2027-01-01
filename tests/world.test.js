@@ -21,6 +21,17 @@ describe("world", () => {
     expect(world.phase).toBe("fight");
   });
 
+  it("eine eigene Arena ist kleiner und schrumpft früher", () => {
+    const world = createWorld({ arena: { radius: 240, shrinkAfter: 60 } });
+    expect(world.ring.radius).toBe(240);
+    expect(Math.hypot(world.fighters[0].x, world.fighters[0].y)).toBeLessThan(150);
+    for (let i = 0; i < COUNTDOWN_STEPS + 59; i += 1) stepWorld(world);
+    expect(world.ring.radius).toBe(240);
+    stepWorld(world);
+    expect(world.events.map((e) => e.type)).toContain("shrink");
+    expect(world.ring.radius).toBeLessThan(240);
+  });
+
   it("nimmt die Masse jedes Ringers aus den Optionen", () => {
     const world = createWorld({ masses: [1, 1.2] });
     expect(world.fighters[1].mass).toBe(1.2);

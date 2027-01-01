@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS, isUnlocked, loadProgress, recordWin, saveProgress } from "../src/game/campaign.js";
+import { CHAPTERS, CHAPTER_SIZE, CLASSIC_LEVELS, LEVELS, chapterOf, isUnlocked, levelSetup, loadProgress, recordWin, saveProgress } from "../src/game/campaign.js";
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -7,14 +7,26 @@ function memoryStorage(initial = {}) {
 }
 
 describe("Level", () => {
-  it("es gibt 10 Level mit eigenen Gegnern", () => {
-    expect(LEVELS).toHaveLength(10);
-    expect(new Set(LEVELS.map((l) => l.name)).size).toBe(10);
-    expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  it("es gibt 60 Level mit eigenen Gegnern", () => {
+    const names = LEVELS.flatMap((l) => (l.partner ? [l.name, l.partner.name] : [l.name]));
+    expect(LEVELS).toHaveLength(60);
+    expect(new Set(names).size).toBe(names.length);
+    expect(LEVELS.map((l) => l.level)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
   });
 
-  it("Reaktion und Fehlerquote werden von Level zu Level besser", () => {
-    for (let i = 1; i < LEVELS.length; i += 1) {
+  it("jedes Kapitel hat zehn Level", () => {
+    expect(LEVELS).toHaveLength(CHAPTERS.length * CHAPTER_SIZE);
+    expect([1, 10, 11, 60].map(chapterOf)).toEqual([0, 0, 1, 5]);
+  });
+
+  it("die Aufstellung stellt den Spieler allein gegen einen oder zwei Gegner", () => {
+    expect(levelSetup(LEVELS[0])).toEqual({ masses: [1, LEVELS[0].mass], teams: [0, 1], arena: undefined });
+    const duo = LEVELS.find((l) => l.partner);
+    expect(levelSetup(duo)).toMatchObject({ masses: [1, duo.mass, duo.mass], teams: [0, 1, 1] });
+  });
+
+  it("in den ersten zehn Leveln werden Reaktion und Fehlerquote immer besser", () => {
+    for (let i = 1; i < CLASSIC_LEVELS; i += 1) {
       expect(LEVELS[i].reaction).toBeLessThan(LEVELS[i - 1].reaction);
       expect(LEVELS[i].errorRate).toBeLessThan(LEVELS[i - 1].errorRate);
     }
@@ -43,11 +55,18 @@ describe("Fortschritt", () => {
     expect(recordWin({ beaten: 1 }, 7)).toEqual({ beaten: 1 });
   });
 
-  it("nach Level 10 ist alles frei und nichts läuft über", () => {
-    const progress = recordWin({ beaten: 9 }, 10);
-    expect(progress.beaten).toBe(10);
-    expect(isUnlocked(progress, 10)).toBe(true);
-    expect(isUnlocked(progress, 11)).toBe(false);
+  it("wer die alten zehn Level geschafft hat, macht bei Level 11 weiter", () => {
+    const progress = loadProgress(memoryStorage({ "sumoDuell.progress": '{"beaten":10}' }));
+    expect(isUnlocked(progress, 11)).toBe(true);
+    expect(isUnlocked(progress, 12)).toBe(false);
+  });
+
+  it("nach dem letzten Level ist alles frei und nichts läuft über", () => {
+    const last = LEVELS.length;
+    const progress = recordWin({ beaten: last - 1 }, last);
+    expect(progress.beaten).toBe(last);
+    expect(isUnlocked(progress, last)).toBe(true);
+    expect(isUnlocked(progress, last + 1)).toBe(false);
   });
 });
 

@@ -1,3 +1,5 @@
+import { NEW_OPPONENTS } from "./opponents.js";
+
 const STORAGE_KEY = "sumoDuell.progress";
 
 function style(values) {
@@ -71,11 +73,46 @@ const LEVEL_DATA = [
   },
 ];
 
-export const LEVELS = LEVEL_DATA.map((entry, i) => ({
+// Die ersten zehn Gegner kämpfen auch in den Gruppen- und Online-Modi.
+export const CLASSIC_LEVELS = LEVEL_DATA.length;
+
+export const LEVELS = [
+  ...LEVEL_DATA,
+  ...NEW_OPPONENTS.map((entry) => ({ ...entry, ai: style(entry.ai) })),
+].map((entry, i) => ({
   ...entry,
   level: i + 1,
   ai: { ...entry.ai, reaction: entry.reaction, errorRate: entry.errorRate },
 }));
+
+export const CHAPTER_SIZE = 10;
+
+export const CHAPTERS = [
+  { name: "Dorfplatz", rule: "Die ersten Gegner, ganz ohne Sonderregeln." },
+  { name: "Felsnadel", rule: "Die Plattform ist kleiner und wird von Level zu Level enger." },
+  { name: "Sturmklippe", rule: "Die Plattform schrumpft viel früher." },
+  { name: "Tal der Riesen", rule: "Die Gegner sind schwer und kaum wegzuschieben." },
+  { name: "Doppelpack", rule: "Du kämpfst allein gegen zwei leichte Gegner." },
+  { name: "Himmelsturnier", rule: "Die Meister mischen alle Regeln." },
+];
+
+export function chapterOf(level) {
+  return Math.floor((level - 1) / CHAPTER_SIZE);
+}
+
+export function opponentName(entry) {
+  return entry.partner ? `${entry.name} und ${entry.partner.name}` : entry.name;
+}
+
+// Aufstellung für createWorld: Spieler 1 allein gegen einen oder zwei Gegner.
+export function levelSetup(entry) {
+  const foes = entry.partner ? 2 : 1;
+  return {
+    masses: [1, ...Array(foes).fill(entry.mass)],
+    teams: [0, ...Array(foes).fill(1)],
+    arena: entry.arena,
+  };
+}
 
 // Der Fortschritt merkt sich nur das höchste geschlagene Level.
 export function isUnlocked(progress, level) {
