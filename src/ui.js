@@ -1,4 +1,4 @@
-import { LEVELS, isUnlocked } from "./game/campaign.js";
+import { CHAPTERS, LEVELS, chapterOf, isUnlocked, opponentName } from "./game/campaign.js";
 import { COLLECTIONS, SKINS, canBuy, isOwned } from "./game/skins.js";
 import { drawSkinPreview } from "./render.js";
 
@@ -48,19 +48,23 @@ function levelCard(entry, progress) {
   const open = isUnlocked(progress, entry.level);
   const beaten = entry.level <= progress.beaten;
   const color = open ? entry.body : "#4c4258";
+  const colors = entry.partner && open ? `linear-gradient(90deg, ${color} 50%, ${entry.partner.body} 50%)` : color;
   return `<button data-action="level" data-value="${entry.level}" ${open ? "" : "disabled"}>
-    <span class="swatch" style="background:${color}"></span>
-    <span>${entry.level}. ${open ? entry.name : "Gesperrt"}</span>
+    <span class="swatch" style="background:${colors}"></span>
+    <span>${entry.level}. ${open ? opponentName(entry) : "Gesperrt"}</span>
     <small>${beaten ? "Besiegt" : open ? entry.style : "Erst Level davor schlagen"}</small>
   </button>`;
 }
 
-export function showCampaign({ progress, onLevel, onBack }) {
+export function showCampaign({ progress, chapter, onChapter, onLevel, onBack }) {
+  const entries = LEVELS.filter((entry) => chapterOf(entry.level) === chapter);
   show(
     `<h2>Kampagne</h2>
-     <div class="levels">${LEVELS.map((entry) => levelCard(entry, progress)).join("")}</div>
+     <div class="tabs chapters">${CHAPTERS.map((c, i) => tab("chapter", i, `${i + 1}. ${c.name}`, i === chapter)).join("")}</div>
+     <p>${CHAPTERS[chapter].rule}</p>
+     <div class="levels">${entries.map((entry) => levelCard(entry, progress)).join("")}</div>
      ${buttons([["back", "Zurück"]])}`,
-    { level: (value) => onLevel(Number(value)), back: onBack },
+    { chapter: (value) => onChapter(Number(value)), level: (value) => onLevel(Number(value)), back: () => onBack() },
   );
 }
 

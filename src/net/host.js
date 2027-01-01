@@ -2,7 +2,7 @@
 // Die Verbindungen sind austauschbar ({ send, close }), damit Tests ohne Netzwerk auskommen.
 import { NEUTRAL_INPUT } from "../game/actions.js";
 import { createAi, thinkAi } from "../game/ai.js";
-import { LEVELS } from "../game/campaign.js";
+import { CLASSIC_LEVELS, LEVELS } from "../game/campaign.js";
 import { createWorld, stepWorld } from "../game/world.js";
 import { MAX_PLAYERS, PROTOCOL_VERSION, STRENGTHS, decodeInput, decodeSetup, encodeState, teamsFor } from "./protocol.js";
 
@@ -195,7 +195,7 @@ export function createHost({ code, hostSkin, now = () => Date.now(), seed = Date
         seats.push({ kind: "human", skin: guest.skin });
       });
       const level = STRENGTHS[strength];
-      for (let i = seats.length; i < count; i += 1) seats.push({ kind: "ai", level: ((level + i * 3) % LEVELS.length) + 1 });
+      for (let i = seats.length; i < count; i += 1) seats.push({ kind: "ai", level: ((level + i * 3) % CLASSIC_LEVELS) + 1 });
 
       const brains = new Map();
       seats.forEach((seat, i) => {

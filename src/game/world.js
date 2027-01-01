@@ -1,5 +1,5 @@
 import { NEUTRAL_INPUT, NO_CONTACT_STEPS, createFighter, resolveContact, updateFighter } from "./actions.js";
-import { RING_RADIUS, advanceRules, resetRound } from "./rules.js";
+import { DEFAULT_ARENA, advanceRules, resetRound } from "./rules.js";
 
 export const STEPS_PER_SECOND = 60;
 
@@ -8,13 +8,15 @@ const ROUND_END_DRAG = 0.9;
 export const MAX_FIGHTERS = 4;
 
 // teams[i] ist das Team von Ringer i. Ohne Angabe kämpft jeder für sich.
-export function createWorld({ masses = [1, 1], teams = masses.map((_, i) => i) } = {}) {
+// arena ändert die Größe der Plattform und den Schritt, ab dem sie schrumpft.
+export function createWorld({ masses = [1, 1], teams = masses.map((_, i) => i), arena } = {}) {
   if (masses.length < 2 || masses.length > MAX_FIGHTERS || teams.length !== masses.length) {
     throw new Error("2 bis 4 Ringer mit je einem Team");
   }
   const world = {
     step: 0,
-    ring: { x: 0, y: 0, radius: RING_RADIUS },
+    arena: { ...DEFAULT_ARENA, ...arena },
+    ring: { x: 0, y: 0, radius: 0 },
     fighters: masses.map((mass, i) => ({ ...createFighter({ mass }), team: teams[i] })),
     scores: Array(Math.max(...teams) + 1).fill(0),
     noContact: {},

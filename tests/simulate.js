@@ -45,8 +45,8 @@ export function aiController(profile, seed) {
   return (world, index) => thinkAi(ai, world, index);
 }
 
-export function playMatch(controllers, masses, onStep, teams) {
-  const world = createWorld({ masses, teams });
+export function playMatch(controllers, masses, onStep, teams, arena) {
+  const world = createWorld({ masses, teams, arena });
   while (world.phase !== "matchEnd" && world.step < MAX_MATCH_STEPS) {
     const inputs = controllers.map((control, i) => control(world, i));
     stepWorld(world, inputs);
@@ -55,10 +55,10 @@ export function playMatch(controllers, masses, onStep, teams) {
   return world;
 }
 
-export function winRate(createControllers, masses, matches) {
+export function winRate(createControllers, masses, matches, teams, arena) {
   let wins = 0;
   for (let seed = 1; seed <= matches; seed += 1) {
-    if (playMatch(createControllers(seed), masses).matchWinner === 0) wins += 1;
+    if (playMatch(createControllers(seed), masses, undefined, teams, arena).matchWinner === 0) wins += 1;
   }
   return wins / matches;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NEUTRAL_INPUT } from "../src/game/actions.js";
 import { createAi, thinkAi } from "../src/game/ai.js";
-import { LEVELS } from "../src/game/campaign.js";
+import { CLASSIC_LEVELS, LEVELS, levelSetup } from "../src/game/campaign.js";
 import { COUNTDOWN_STEPS, ROUND_STEPS } from "../src/game/rules.js";
 import { createWorld, stepWorld } from "../src/game/world.js";
 import { MAX_MATCH_STEPS, SKILLED_PROFILE, aiController, createSimplePlayer, playMatch, winRate } from "./simulate.js";
@@ -35,9 +35,14 @@ describe("KI ohne Sonderregeln", () => {
 });
 
 describe.each(LEVELS)("Level $level: $name", (entry) => {
+  const { masses, teams, arena } = levelSetup(entry);
+  // Spieler 1 gegen den oder die Gegner des Levels, jeder mit eigenem Seed.
+  const against = (player, seed) => [player, ...masses.slice(1).map((_, i) => aiController(entry.ai, seed + i * 997))];
+  const play = (player, seed, onStep) => playMatch(against(player, seed), masses, onStep, teams, arena);
+
   it("jeder Kampf endet", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
-      const world = playMatch([aiController(SKILLED_PROFILE, seed), aiController(entry.ai, seed + 500)], [1, entry.mass]);
+      const world = play(aiController(SKILLED_PROFILE, seed), seed + 500);
       expect(world.phase).toBe("matchEnd");
       expect(world.step).toBeLessThan(MAX_MATCH_STEPS);
     }
@@ -47,7 +52,7 @@ describe.each(LEVELS)("Level $level: $name", (entry) => {
     for (let seed = 1; seed <= 10; seed += 1) {
       let selfFalls = 0;
       let actions = 0;
-      const world = playMatch([idle, aiController(entry.ai, seed)], [1, entry.mass], (w) => {
+      const world = play(idle, seed, (w) => {
         actions += w.events.filter((e) => e.type === "rush" || e.type === "bump").length;
         if (w.roundWinner === 0 && w.phaseTimer === 1) selfFalls += 1;
       });
@@ -63,17 +68,18 @@ describe.each(LEVELS)("Level $level: $name", (entry) => {
     let unforced = 0;
     for (let seed = 1; seed <= 20; seed += 1) {
       contactStep = 0;
-      playMatch([createSimplePlayer(), aiController(entry.ai, seed)], [1, entry.mass], (w) => {
+      play(createSimplePlayer(), seed, (w) => {
         if (w.events.some((e) => ["hit", "punish", "bump", "blocked", "braceBroken", "dodged"].includes(e.type))) contactStep = w.step;
-        const f = w.fighters[1];
-        if (f.out && f.fall === 1 && w.step - contactStep > 240) unforced += 1;
+        for (const f of w.fighters.slice(1)) {
+          if (f.out && f.fall === 1 && w.step - contactStep > 240) unforced += 1;
+        }
       });
     }
     expect(unforced).toBe(0);
   });
 
   it("ist gegen den Könner-Testspieler gewinnbar", () => {
-    const rate = winRate((s) => [aiController(SKILLED_PROFILE, s * 7 + 1), aiController(entry.ai, s * 13)], [1, entry.mass], MATCHES);
+    const rate = winRate((s) => against(aiController(SKILLED_PROFILE, s * 7 + 1), s * 13), masses, MATCHES, teams, arena);
     console.log(`Könner gegen Level ${entry.level}: ${percent(rate)}`);
     expect(rate).toBeGreaterThanOrEqual(0.3);
   });
@@ -86,8 +92,8 @@ describe("Schwierigkeitskurve", () => {
     expect(rate).toBeGreaterThanOrEqual(0.8);
   });
 
-  it("stärkere Level schlagen schwächere deutlich öfter", () => {
-    for (let weak = 0; weak + 2 < LEVELS.length; weak += 1) {
+  it("in den ersten zehn Leveln schlagen stärkere die schwächeren deutlich öfter", () => {
+    for (let weak = 0; weak + 2 < CLASSIC_LEVELS; weak += 1) {
       const low = LEVELS[weak];
       const high = LEVELS[weak + 2];
       const rate = winRate((s) => [aiController(high.ai, s * 3), aiController(low.ai, s * 5 + 2)], [high.mass, low.mass], MATCHES);

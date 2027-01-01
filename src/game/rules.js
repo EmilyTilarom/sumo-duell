@@ -8,8 +8,10 @@ export const WINS_NEEDED = 2;
 
 const SPAWN_X = 150;
 
+export const DEFAULT_ARENA = Object.freeze({ radius: RING_RADIUS, shrinkAfter: ROUND_STEPS });
+
 export function resetRound(world) {
-  world.ring.radius = RING_RADIUS;
+  world.ring.radius = world.arena.radius;
   world.roundStep = 0;
   world.roundWinner = null;
   world.phase = "countdown";
@@ -19,8 +21,9 @@ export function resetRound(world) {
   world.fighters.forEach((f, i) => {
     // Gleichmäßig im Kreis verteilt, bei zwei Ringern links und rechts.
     const angle = Math.PI + (i * 2 * Math.PI) / count;
-    const x = Math.round(Math.cos(angle) * SPAWN_X * 1e6) / 1e6;
-    const y = Math.round(Math.sin(angle) * SPAWN_X * 1e6) / 1e6 || 0;
+    const distance = SPAWN_X * (world.arena.radius / RING_RADIUS);
+    const x = Math.round(Math.cos(angle) * distance * 1e6) / 1e6;
+    const y = Math.round(Math.sin(angle) * distance * 1e6) / 1e6 || 0;
     Object.assign(f, {
       x,
       y,
@@ -41,8 +44,8 @@ export function resetRound(world) {
 }
 
 function shrinkRing(world) {
-  if (world.roundStep < ROUND_STEPS) return;
-  if (world.roundStep === ROUND_STEPS) world.events.push({ type: "shrink" });
+  if (world.roundStep < world.arena.shrinkAfter) return;
+  if (world.roundStep === world.arena.shrinkAfter) world.events.push({ type: "shrink" });
   world.ring.radius = Math.max(0, world.ring.radius - SHRINK_PER_STEP);
 }
 

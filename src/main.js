@@ -1,6 +1,16 @@
 import { createAudio } from "./audio.js";
 import { createAi, thinkAi } from "./game/ai.js";
-import { LEVELS, loadProgress, recordWin, saveProgress } from "./game/campaign.js";
+import {
+  CHAPTERS,
+  CLASSIC_LEVELS,
+  LEVELS,
+  chapterOf,
+  levelSetup,
+  loadProgress,
+  opponentName,
+  recordWin,
+  saveProgress,
+} from "./game/campaign.js";
 import {
   LOSS_REWARD,
   VERSUS_REWARD,
@@ -111,11 +121,12 @@ function openMenu() {
   });
 }
 
-function openCampaign() {
+// Ohne Angabe öffnet sich das Kapitel mit dem nächsten offenen Level.
+function openCampaign(chapter = chapterOf(Math.min(progress.beaten + 1, LEVELS.length))) {
   session = null;
   setPlaying(false);
   setHelp(null);
-  showCampaign({ progress, onLevel: startLevel, onBack: openMenu });
+  showCampaign({ progress, chapter, onChapter: openCampaign, onLevel: startLevel, onBack: openMenu });
 }
 
 function updateShop(next) {
@@ -177,7 +188,7 @@ function startGroup() {
       continue;
     }
     // Jeder KI-Platz trägt das Aussehen eines anderen Kampagnen-Gegners, gespielt wird mit der gewählten Stärke.
-    const opponent = LEVELS[(level + i * 3) % LEVELS.length];
+    const opponent = LEVELS[(level + i * 3) % CLASSIC_LEVELS];
     const ai = createAi(LEVELS[level - 1].ai, (Date.now() + i * 7919) >>> 0);
     names.push(opponent.name);
     looks.push(opponent);
@@ -217,15 +228,26 @@ function startVersus() {
 
 function startLevel(level) {
   const entry = LEVELS[level - 1];
-  const ai = createAi(entry.ai, Date.now() >>> 0);
-  const names = ["Du", entry.name];
+  const foes = entry.partner ? [entry, entry.partner] : [entry];
+  const seed = Date.now();
   beginSession({
     mode: "campaign",
     humans: 1,
     level,
-    world: createWorld({ masses: [1, entry.mass] }),
-    labels: { names, teamNames: names, looks: [equippedLook(shop, progress, 0), entry], tags: ["Du", null] },
-    controllers: [playerOne, (world) => thinkAi(ai, world, 1)],
+    world: createWorld(levelSetup(entry)),
+    labels: {
+      names: ["Du", ...foes.map((foe) => foe.name)],
+      teamNames: ["Du", opponentName(entry)],
+      looks: [equippedLook(shop, progress, 0), ...foes],
+      tags: ["Du"],
+    },
+    controllers: [
+      playerOne,
+      ...foes.map((_, i) => {
+        const ai = createAi(entry.ai, (seed + i * 7919) >>> 0);
+        return (world) => thinkAi(ai, world, i + 1);
+      }),
+    ],
   });
 }
 
@@ -243,10 +265,12 @@ function finishMatch() {
     return;
   }
 
+  const duo = Boolean(LEVELS[level - 1].partner);
+  const openList = () => openCampaign(chapterOf(level));
   if (winner !== 0) {
-    showDialog("Verloren", `${labels.names[1]} bleibt stehen. Endstand ${score} · ${reward(LOSS_REWARD)}`, [
+    showDialog("Verloren", `${labels.teamNames[1]} ${duo ? "bleiben" : "bleibt"} stehen. Endstand ${score} · ${reward(LOSS_REWARD)}`, [
       ["again", "Nochmal", () => startLevel(level)],
-      ["list", "Levelauswahl", openCampaign],
+      ["list", "Levelauswahl", openList],
     ]);
     return;
   }
@@ -254,16 +278,19 @@ function finishMatch() {
   const coins = reward(winReward(level, level > progress.beaten));
   progress = recordWin(progress, level);
   saveProgress(storage, progress);
+  const beaten = `${labels.teamNames[1]} ${duo ? "sind" : "ist"} besiegt.`;
   if (level === LEVELS.length) {
-    showDialog("Kampagne geschafft", `${labels.names[1]} ist besiegt. Alle zehn Level sind geschafft! ${coins}`, [
-      ["list", "Levelauswahl", openCampaign],
+    showDialog("Kampagne geschafft", `${beaten} Alle ${LEVELS.length} Level sind geschafft! ${coins}`, [
+      ["list", "Levelauswahl", openList],
       ["menu", "Hauptmenü", openMenu],
     ]);
     return;
   }
-  showDialog("Gewonnen", `${labels.names[1]} ist besiegt. Level ${level + 1} ist frei. ${coins}`, [
+  const next = CHAPTERS[chapterOf(level + 1)];
+  const intro = chapterOf(level + 1) === chapterOf(level) ? "" : ` Neues Kapitel: ${next.name}. ${next.rule}`;
+  showDialog("Gewonnen", `${beaten} Level ${level + 1} ist frei.${intro} ${coins}`, [
     ["next", "Nächstes Level", () => startLevel(level + 1)],
-    ["list", "Levelauswahl", openCampaign],
+    ["list", "Levelauswahl", () => openCampaign()],
   ]);
 }
 
@@ -272,7 +299,7 @@ function pause() {
   setPlaying(false);
   showDialog("Pause", "Das Match wartet auf dich.", [
     ["resume", "Weiter", resume],
-    ["quit", "Match beenden", session.mode === "campaign" ? openCampaign : openMenu],
+    ["quit", "Match beenden", session.mode === "campaign" ? () => openCampaign(chapterOf(session.level)) : openMenu],
   ]);
 }
 

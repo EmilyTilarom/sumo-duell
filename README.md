@@ -13,7 +13,7 @@ npm run dev
 
 ## Spielmodi
 
-- **Kampagne:** 10 Level gegen 10 verschiedene KI-Sumos. Ein Sieg schaltet das nächste Level frei, der Fortschritt bleibt im Browser gespeichert.
+- **Kampagne:** 60 Level in 6 Kapiteln, jedes mit eigener Regel: normale Plattform, kleinere Plattform, früheres Schrumpfen, schwere Gegner, zwei Gegner zugleich und zum Schluss alles gemischt. Ein Sieg schaltet das nächste Level frei, der Fortschritt bleibt im Browser gespeichert.
 - **Zwei Spieler:** beide an einer Tastatur.
 - **Mehr Ringer:** 3 oder 4 Ringer, wahlweise *Jeder gegen jeden* (wer zuletzt steht, gewinnt die Runde) oder *Einer gegen Team* (Spieler 1 allein gegen alle anderen, die zusammenhalten). Ein oder zwei Menschen spielen an der Tastatur, freie Plätze übernimmt die KI.
 
@@ -78,7 +78,8 @@ src/
     actions.js   Stoß, Stemmen, Ausweichen, Ausdauer
     rules.js     Ring-out, Runden, Match, Schrumpfen
     ai.js        KI-Gegner
-    campaign.js  Level und Fortschritt
+    campaign.js  Level, Kapitel und Fortschritt
+    opponents.js Gegner der Level 11 bis 60
     skins.js     Skins, Münzen und Kaufen
   net/           Online: Nachrichten, Host, Gast, PeerJS
 tests/           Tests und Kampfsimulation
