@@ -1,20 +1,17 @@
-name: Deploy to GitHub Pages
+# Das Spiel selbst baut und veröffentlicht Cloudflare (wrangler.jsonc).
+# Die alte Adresse auf GitHub Pages leitet nur noch dorthin weiter (umzug/index.html).
+name: Tests und alte Adresse
 
 on:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +22,34 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
 
-  deploy:
-    needs: build
+  redirect:
+    if: github.event_name == 'push'
+    needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+      # Erst weiterleiten, wenn das Spiel dort wirklich läuft. Sonst bleibt auf der alten Adresse alles, wie es ist.
+      - name: Auf die neue Adresse warten
+        run: |
+          for i in $(seq 40); do
+            if curl -fsS --max-time 10 https://sumo-duell.moralitylime.workers.dev/ | grep -q 'name="umzug" content="bereit"'; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::Die neue Adresse antwortet nicht. Ist das Cloudflare-Projekt sumo-duell mit dem Repo verbunden? Danach diesen Lauf neu starten."
+          exit 1
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: umzug
       - id: deployment
         uses: actions/deploy-pages@v4

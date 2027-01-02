@@ -230,6 +230,56 @@ button:active:enabled {
   font-size: 11px;
 }
 
+.achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 6px;
+  width: min(100%, 780px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievements li {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #6d6079;
+  color: #eee6f4;
+  font-size: 14px;
+}
+
+.achievements .done {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+#overlay a {
+  color: var(--accent);
+}
+
+#toast {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  max-width: 90%;
+  padding: 8px 16px;
+  transform: translateX(-50%);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+#toast[hidden] {
+  display: none;
+}
+
 .swatch {
   width: 34px;
   height: 34px;

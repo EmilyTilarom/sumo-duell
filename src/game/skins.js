@@ -32,6 +32,8 @@ export const SKINS = [
   fruit("pineapple", "Ananas", 260, { body: "#f2c13c", hair: "crown", pattern: "grid" }),
   fruit("coconut", "Kokosnuss", 260, { body: "#6e4a2d", hair: "stem", pattern: "fuzz" }),
   fruit("dragonfruit", "Drachenfrucht", undefined, { body: "#ee4f9c", hair: "crown", pattern: "seeds" }, 5),
+  // Gibt es nur in Limonaia für Limecoins. hubItem ist der Schlüssel dort und darf sich nicht ändern.
+  { id: "lime", name: "Limette", collection: "fruit", hubItem: "lime-sumo", look: { body: "#8ccf3c", hair: "leaf", pattern: "slice" } },
 
   ball("de", "Deutschland", 200, { dir: "h", colors: ["#1b1b1b", "#d6232a", "#f5c518"] }, "#d6232a"),
   ball("fr", "Frankreich", 200, { dir: "v", colors: ["#1f4aa8", "#f7f7f7", "#dc2f3c"] }, "#1f4aa8"),
@@ -62,13 +64,14 @@ export function createShop() {
 export function isOwned(shop, progress, id) {
   const skin = skinById(id);
   if (!skin) return false;
+  if (skin.hubItem) return shop.hubItems?.includes(skin.hubItem) ?? false;
   if (skin.unlockLevel) return progress.beaten >= skin.unlockLevel;
   return skin.price === 0 || shop.owned.includes(id);
 }
 
 export function canBuy(shop, progress, id) {
   const skin = skinById(id);
-  return Boolean(skin) && !skin.unlockLevel && !isOwned(shop, progress, id) && shop.coins >= skin.price;
+  return Boolean(skin) && !skin.unlockLevel && !skin.hubItem && !isOwned(shop, progress, id) && shop.coins >= skin.price;
 }
 
 export function buySkin(shop, progress, id) {
@@ -114,9 +117,10 @@ export function loadShop(storage) {
   return shop;
 }
 
-export function saveShop(storage, shop) {
+// hubItems fehlt hier mit Absicht: Was in Limonaia gekauft wurde, weiß nur Limonaia.
+export function saveShop(storage, { coins, owned, equipped }) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(shop));
+    storage.setItem(STORAGE_KEY, JSON.stringify({ coins, owned, equipped }));
   } catch {
     // Ohne Speicher läuft das Spiel weiter, Münzen und Skins enden dann mit der Sitzung.
   }

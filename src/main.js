@@ -1,4 +1,5 @@
 import { createAudio } from "./audio.js";
+import { listAchievements, loadStats, recordMatch, saveStats, unlockedIds } from "./game/achievements.js";
 import { createAi, thinkAi } from "./game/ai.js";
 import {
   CHAPTERS,
@@ -11,6 +12,8 @@ import {
   recordWin,
   saveProgress,
 } from "./game/campaign.js";
+import { finishMove, pendingMove, receiveMove } from "./game/move.js";
+import { isFreshSave, packSave, unpackSave } from "./game/savegame.js";
 import {
   LOSS_REWARD,
   VERSUS_REWARD,
@@ -21,11 +24,14 @@ import {
   isOwned,
   loadShop,
   saveShop,
+  skinById,
   winReward,
 } from "./game/skins.js";
 import { STEPS_PER_SECOND, createWorld, stepWorld } from "./game/world.js";
 import { NEUTRAL_INPUT } from "./game/actions.js";
 import { combineInputs, createKeyboard } from "./input.js";
+import { HUB_URL, createHub } from "./limonaia/hub.js";
+import { createSync } from "./limonaia/sync.js";
 import { createRenderer } from "./render.js";
 import { createClient } from "./net/client.js";
 import { createHost } from "./net/host.js";
@@ -35,6 +41,7 @@ import { createTouchControls } from "./touch.js";
 import {
   hideOverlay,
   setHelp,
+  showAchievements,
   showCampaign,
   showDialog,
   showGroupSetup,
@@ -42,6 +49,7 @@ import {
   showOnlineLobby,
   showOnlineMenu,
   showSkins,
+  showToast,
 } from "./ui.js";
 
 const STEP_MS = 1000 / STEPS_PER_SECOND;
@@ -63,7 +71,24 @@ const playerOne = () => combineInputs(keyboard.read(0), touch.read());
 audio.muted = storage.getItem(MUTE_KEY) === "1";
 
 let progress = loadProgress(storage);
-let shop = loadShop(storage);
+const hub = createHub();
+let shop = { ...loadShop(storage), hubItems: hub.ownedItems() };
+let stats = loadStats(storage);
+let announced = new Set(unlockedIds({ progress, shop, stats }));
+let hubPrices = {};
+// Das gerade offene Menü, damit es sich nach einem Abgleich neu zeichnen kann.
+let refreshMenu = null;
+const sync = hub.available
+  ? createSync({
+      client: hub.client,
+      storage,
+      read: () => packSave({ progress, shop, stats }),
+      write: takeSave,
+      canRead: (text) => unpackSave(text) !== null,
+      isFresh: isFreshSave,
+      onChange: () => refreshMenu?.(),
+    })
+  : null;
 const skinView = { player: 0, collection: "fruit" };
 const groupSetup = { mode: "ffa", count: 4, humans: 1, strength: "medium" };
 // Stärke der KI im Modus mit mehr Ringern, gemessen an den Kampagnen-Leveln.
@@ -88,14 +113,48 @@ function goLandscape() {
   else document.documentElement.requestFullscreen().then(lock, () => {});
 }
 
+// Ein Spielstand von einem anderen Gerät. Seine Erfolge sind nicht neu und werden nur gemeldet.
+function takeSave(text) {
+  const saved = unpackSave(text);
+  progress = saved.progress;
+  shop = { ...saved.shop, hubItems: shop.hubItems };
+  stats = saved.stats;
+  saveProgress(storage, progress);
+  saveShop(storage, shop);
+  saveStats(storage, stats);
+  announced = new Set(unlockedIds({ progress, shop, stats }));
+  hub.report([...announced]);
+}
+
+// Nach jeder Änderung am Spielstand: neue Erfolge zeigen, alles an Limonaia geben.
+function stateChanged() {
+  const unlocked = listAchievements({ progress, shop, stats }).filter((a) => a.done);
+  const fresh = unlocked.filter((a) => !announced.has(a.id));
+  if (fresh.length) showToast(`Erfolg: ${fresh.map((a) => a.name).join(", ")}`);
+  announced = new Set(unlocked.map((a) => a.id));
+  hub.report([...announced]);
+  sync?.push();
+}
+
+async function loadHubItems() {
+  const items = await hub.items();
+  if (items) hubPrices = Object.fromEntries(items.map((item) => [item.key, item.price]));
+  shop = { ...shop, hubItems: hub.ownedItems() };
+  refreshMenu?.();
+}
+
 function openMenu() {
   leaveRoom();
   session = null;
   setPlaying(false);
   setHelp(null);
+  if (pendingMove(storage) !== null) return openMove();
+  if (sync?.conflict) return openConflict();
   showMenu({
     muted: audio.muted,
     coins: shop.coins,
+    hubAvailable: hub.available,
+    onAchievements: openAchievements,
     onCampaign: () => {
       audio.unlock();
       openCampaign();
@@ -119,6 +178,90 @@ function openMenu() {
       openMenu();
     },
   });
+  // Nur neu zeichnen, wenn sich hier etwas ändert, sonst springt der Fokus.
+  const { coins } = shop;
+  refreshMenu = () => {
+    if (sync?.conflict || shop.coins !== coins) openMenu();
+  };
+}
+
+function describeSave({ progress: { beaten }, shop: { coins, owned } }) {
+  return `${beaten} von ${LEVELS.length} Leveln, ${coins} Münzen, ${owned.length} gekaufte Skins`;
+}
+
+// Fortschritt von der alten Adresse: auf einem frischen Gerät einfach übernehmen, sonst fragen.
+function takeMove() {
+  const text = pendingMove(storage);
+  if (text === null) return;
+  const old = unpackSave(text);
+  const mine = packSave({ progress, shop, stats });
+  if (old && packSave(old) !== mine && !isFreshSave(packSave(old))) {
+    if (!isFreshSave(mine)) return;
+    takeSave(text);
+  }
+  finishMove(storage);
+}
+
+function openMove() {
+  const text = pendingMove(storage);
+  const choose = (useOld) => {
+    if (useOld) {
+      takeSave(text);
+      sync?.push();
+    }
+    finishMove(storage);
+    openMenu();
+  };
+  refreshMenu = null;
+  showDialog(
+    "Zwei Spielstände",
+    `Von der alten Adresse kam dein Fortschritt mit. Mit welchem willst du weiterspielen?<br />
+     <b>Hier:</b> ${describeSave({ progress, shop })}<br />
+     <b>Alte Adresse:</b> ${describeSave(unpackSave(text))}`,
+    [
+      ["here", "Hier", () => choose(false)],
+      ["old", "Alte Adresse", () => choose(true)],
+    ],
+  );
+}
+
+function openConflict() {
+  const remote = unpackSave(sync.conflict.data);
+  const choose = (useRemote) => {
+    showDialog("Einen Moment", "Der Spielstand wird übernommen.", []);
+    sync.resolve(useRemote).then(openMenu);
+  };
+  const date = new Date(sync.conflict.savedAt).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  refreshMenu = null;
+  showDialog(
+    "Zwei Spielstände",
+    `Mit welchem willst du weiterspielen? Der andere geht verloren.<br />
+     <b>Dieses Gerät:</b> ${describeSave({ progress, shop })}<br />
+     <b>Limonaia (${date}):</b> ${describeSave(remote)}`,
+    [
+      ["local", "Dieses Gerät", () => choose(false)],
+      ["remote", "Limonaia", () => choose(true)],
+    ],
+  );
+}
+
+function openAchievements() {
+  const draw = () => {
+    if (sync?.conflict) return openMenu();
+    showAchievements({
+      achievements: listAchievements({ progress, shop, stats }),
+      hub: hub.available ? { connected: hub.connected(), status: sync.status, url: HUB_URL } : null,
+      onConnect: hub.connect,
+      onDisconnect: () => {
+        hub.disconnect();
+        shop = { ...shop, hubItems: [] };
+        openAchievements();
+      },
+      onBack: openMenu,
+    });
+    refreshMenu = draw;
+  };
+  draw();
 }
 
 // Ohne Angabe öffnet sich das Kapitel mit dem nächsten offenen Level.
@@ -126,6 +269,7 @@ function openCampaign(chapter = chapterOf(Math.min(progress.beaten + 1, LEVELS.l
   session = null;
   setPlaying(false);
   setHelp(null);
+  refreshMenu = null;
   showCampaign({ progress, chapter, onChapter: openCampaign, onLevel: startLevel, onBack: openMenu });
 }
 
@@ -140,9 +284,12 @@ function reward(amount) {
 }
 
 function openSkins() {
+  refreshMenu = openSkins;
   showSkins({
     shop,
     progress,
+    hubAvailable: hub.available,
+    hubPrices,
     ...skinView,
     onPlayer: (player) => {
       skinView.player = player;
@@ -153,8 +300,12 @@ function openSkins() {
       openSkins();
     },
     onPick: (id) => {
+      const { hubItem } = skinById(id);
+      // Gekauft wird in Limonaia: Dort sieht der Spieler den Preis und bestätigt.
+      if (hubItem && !isOwned(shop, progress, id)) return hub.connected() ? hub.buy(hubItem) : openAchievements();
       const paid = isOwned(shop, progress, id) ? shop : buySkin(shop, progress, id);
       updateShop(equipSkin(paid, progress, skinView.player, id));
+      stateChanged();
       openSkins();
     },
     onBack: openMenu,
@@ -162,6 +313,7 @@ function openSkins() {
 }
 
 function openGroupSetup() {
+  refreshMenu = null;
   showGroupSetup({
     setup: groupSetup,
     onChange: (key, value) => {
@@ -207,6 +359,7 @@ function startGroup() {
 
 function beginSession(next) {
   session = next;
+  refreshMenu = null;
   paused = false;
   setPlaying(true);
   hideOverlay();
@@ -256,7 +409,21 @@ function finishMatch() {
   setPlaying(false);
   const winner = world.matchWinner;
   const score = world.scores.join(" : ");
+  stats = recordMatch(stats, {
+    mode,
+    humans: session.humans,
+    level,
+    winner,
+    scores: world.scores,
+    wrestlers: world.fighters.length,
+    firstRound: session.firstRound,
+  });
+  saveStats(storage, stats);
+  showResult({ mode, level, labels, winner, score });
+  stateChanged();
+}
 
+function showResult({ mode, level, labels, winner, score }) {
   if (mode !== "campaign") {
     showDialog(`${labels.teamNames[winner]} gewinnt`, `Endstand ${score} · ${reward(VERSUS_REWARD)}`, [
       ["again", "Noch ein Match", mode === "versus" ? startVersus : startGroup],
@@ -323,6 +490,7 @@ function advance() {
   for (const event of world.events) {
     audio.play(event.type);
     renderer.onEvent(event);
+    if (event.type === "roundEnd" && event.winner !== "draw") session.firstRound ??= event.winner;
   }
   if (world.phase === "matchEnd") finishMatch();
 }
@@ -369,6 +537,7 @@ function leaveRoom() {
 }
 
 function openOnline(error) {
+  refreshMenu = null;
   leaveRoom();
   session = null;
   setPlaying(false);
@@ -579,5 +748,29 @@ if (import.meta.env.DEV) {
   window.__sumo = { advance, get session() { return session; }, get room() { return room; } };
 }
 
+receiveMove(storage);
+takeMove();
+// Muss vor dem ersten Menü laufen: liest die Antwort von Limonaia aus der Adresse.
+const arrival = hub.arrive();
+if (arrival === "connected") sync.reset();
 openMenu();
+if (arrival === "connected") {
+  showToast("Mit Limonaia verbunden");
+  openAchievements();
+}
+if (arrival === "denied") showToast("Nicht mit Limonaia verbunden");
+if (arrival === "bought") {
+  skinView.collection = "fruit";
+  openSkins();
+}
+if (hub.connected()) {
+  hub.report([...announced]);
+  sync.pull();
+  loadHubItems();
+}
+hub.trackPlaytime(() => showToast("Neue Sammelkarte in Limonaia"));
+// Zurück auf der Seite: Vielleicht wurde inzwischen auf einem anderen Gerät gespielt.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && !session && hub.connected()) sync.pull();
+});
 requestAnimationFrame(frame);

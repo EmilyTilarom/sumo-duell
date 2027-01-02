@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>sumoDuell ist umgezogen</title>
+    <link rel="canonical" href="https://sumo-duell.moralitylime.workers.dev/" />
+    <link rel="icon" href="data:," />
+    <style>
+      body { display: grid; place-content: center; min-height: 100vh; margin: 0; background: #1d1530; color: #fff4dc; font-family: "Trebuchet MS", sans-serif; text-align: center; }
+      a { color: #f4b63f; }
+    </style>
+  </head>
+  <body>
+    <p>sumoDuell ist umgezogen: <a id="link" href="https://sumo-duell.moralitylime.workers.dev/">Hier geht es weiter</a></p>
+    <script>
+      // Liegt auf der alten Adresse. Nimmt den Fortschritt aus diesem Browser mit, denn die neue Adresse kann ihn nicht lesen.
+      // Hier bleibt alles liegen, es wird nichts gelöscht.
+      (function () {
+        var link = document.getElementById("link");
+        var hash = new URLSearchParams(location.hash.slice(1));
+        try {
+          var progress = JSON.parse(localStorage.getItem("sumoDuell.progress"));
+          var shop = JSON.parse(localStorage.getItem("sumoDuell.shop"));
+          if (progress || shop) hash.set("umzug", JSON.stringify({ v: 1, progress: progress || undefined, shop: shop || undefined }));
+        } catch (error) {
+          // Ohne lesbaren Speicher gibt es nichts mitzunehmen.
+        }
+        if (String(hash)) link.href += "#" + hash;
+        location.replace(link.href);
+      })();
+    </script>
+  </body>
+</html>
