@@ -12,6 +12,7 @@ import {
   recordWin,
   saveProgress,
 } from "./game/campaign.js";
+import { finishMove, pendingMove, receiveMove } from "./game/move.js";
 import { isFreshSave, packSave, unpackSave } from "./game/savegame.js";
 import {
   LOSS_REWARD,
@@ -147,6 +148,7 @@ function openMenu() {
   session = null;
   setPlaying(false);
   setHelp(null);
+  if (pendingMove(storage) !== null) return openMove();
   if (sync?.conflict) return openConflict();
   showMenu({
     muted: audio.muted,
@@ -185,6 +187,42 @@ function openMenu() {
 
 function describeSave({ progress: { beaten }, shop: { coins, owned } }) {
   return `${beaten} von ${LEVELS.length} Leveln, ${coins} Münzen, ${owned.length} gekaufte Skins`;
+}
+
+// Fortschritt von der alten Adresse: auf einem frischen Gerät einfach übernehmen, sonst fragen.
+function takeMove() {
+  const text = pendingMove(storage);
+  if (text === null) return;
+  const old = unpackSave(text);
+  const mine = packSave({ progress, shop, stats });
+  if (old && packSave(old) !== mine && !isFreshSave(packSave(old))) {
+    if (!isFreshSave(mine)) return;
+    takeSave(text);
+  }
+  finishMove(storage);
+}
+
+function openMove() {
+  const text = pendingMove(storage);
+  const choose = (useOld) => {
+    if (useOld) {
+      takeSave(text);
+      sync?.push();
+    }
+    finishMove(storage);
+    openMenu();
+  };
+  refreshMenu = null;
+  showDialog(
+    "Zwei Spielstände",
+    `Von der alten Adresse kam dein Fortschritt mit. Mit welchem willst du weiterspielen?<br />
+     <b>Hier:</b> ${describeSave({ progress, shop })}<br />
+     <b>Alte Adresse:</b> ${describeSave(unpackSave(text))}`,
+    [
+      ["here", "Hier", () => choose(false)],
+      ["old", "Alte Adresse", () => choose(true)],
+    ],
+  );
 }
 
 function openConflict() {
@@ -710,7 +748,9 @@ if (import.meta.env.DEV) {
   window.__sumo = { advance, get session() { return session; }, get room() { return room; } };
 }
 
-// Muss vor allem anderen laufen: liest die Antwort von Limonaia aus der Adresse.
+receiveMove(storage);
+takeMove();
+// Muss vor dem ersten Menü laufen: liest die Antwort von Limonaia aus der Adresse.
 const arrival = hub.arrive();
 if (arrival === "connected") sync.reset();
 openMenu();

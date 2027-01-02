@@ -3,7 +3,7 @@
 import { createLimonaia } from "./sdk.js";
 
 // SITE muss genau so in Limonaia eingetragen sein. Zum Testen mit einem lokalen Limonaia lassen sich beide überschreiben.
-const SITE = import.meta.env.VITE_LIMONAIA_SITE ?? "https://emilytilarom.github.io/sumo-duell/";
+const SITE = import.meta.env.VITE_LIMONAIA_SITE ?? "https://sumo-duell.moralitylime.workers.dev/";
 export const HUB_URL = import.meta.env.VITE_LIMONAIA_HUB ?? "https://limonaia.moralitylime.workers.dev";
 const SENT_KEY = "sumoDuell.limonaia.sent";
 

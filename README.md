@@ -2,7 +2,9 @@
 
 Zwei schwerfällige Sumoringer kämpfen auf einer schwebenden Plattform. Wer den Rand übertritt, verliert die Runde. Wer zuerst zwei Runden gewinnt, gewinnt das Match. Nach 60 Sekunden schrumpft die Plattform, damit jede Runde endet.
 
-Direkt im Browser spielen: <https://emilytilarom.github.io/sumo-duell/>
+Direkt im Browser spielen: <https://sumo-duell.moralitylime.workers.dev/>
+
+Cloudflare baut und veröffentlicht jeden Push auf `main` (`wrangler.jsonc`, Projekt `sumo-duell` im Cloudflare-Dashboard, Deploy-Befehl `npx wrangler deploy`). Die alte Adresse auf GitHub Pages leitet weiter und nimmt den Fortschritt aus dem Browser mit (`umzug/index.html`).
 
 ## Start
 
@@ -98,7 +100,9 @@ src/
     skins.js     Skins, Münzen und Kaufen
     achievements.js Erfolge und die Zähler dafür
     savegame.js  Spielstand als Text
+    move.js      Fortschritt von der alten Adresse
   limonaia/      Verbindung zu Limonaia: SDK (Kopie), Erfolge melden, Spielstand abgleichen
   net/           Online: Nachrichten, Host, Gast, PeerJS
+umzug/           Weiterleitung auf der alten Adresse
 tests/           Tests und Kampfsimulation
 ```
