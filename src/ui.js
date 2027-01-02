@@ -33,14 +33,14 @@ export function setHelp(humans) {
   help.innerHTML = humans === 2 ? TWO_PLAYER_HELP : humans === 1 ? ONE_PLAYER_HELP : "";
 }
 
-export function showMenu({ muted, coins, onCampaign, onVersus, onGroup, onOnline, onSkins, onSound }) {
+export function showMenu({ muted, coins, hubAvailable, onCampaign, onVersus, onGroup, onOnline, onSkins, onAchievements, onSound }) {
   const sound = muted ? "Sound: aus" : "Sound: an";
   show(
     `<h1>sumoDuell</h1>
      <p>Stoß den anderen von der Plattform. Wer Schwung hat, ist stark, kommt aber schwer zum Stehen.</p>
-     ${buttons([["campaign", "Kampagne"], ["versus", "Zwei Spieler"], ["group", "Mehr Ringer"], ["online", "Online"], ["skins", "Skins"], ["sound", sound]])}
+     ${buttons([["campaign", "Kampagne"], ["versus", "Zwei Spieler"], ["group", "Mehr Ringer"], ["online", "Online"], ["skins", "Skins"], ["achievements", hubAvailable ? "Erfolge & Limonaia" : "Erfolge"], ["sound", sound]])}
      <p>Münzen: ${coins}</p>`,
-    { campaign: onCampaign, versus: onVersus, group: onGroup, online: onOnline, skins: onSkins, sound: onSound },
+    { campaign: onCampaign, versus: onVersus, group: onGroup, online: onOnline, skins: onSkins, achievements: onAchievements, sound: onSound },
   );
 }
 
@@ -72,11 +72,13 @@ function tab(action, value, label, active) {
   return `<button data-action="${action}" data-value="${value}" aria-pressed="${active}">${label}</button>`;
 }
 
-function skinCard(skin, { shop, progress, player }) {
+function skinCard(skin, { shop, progress, player, hubPrices }) {
   const owned = isOwned(shop, progress, skin.id);
   const worn = shop.equipped[player] === skin.id;
-  const open = owned || canBuy(shop, progress, skin.id);
-  const cost = skin.unlockLevel ? `Level ${skin.unlockLevel} schlagen` : `${skin.price} Münzen`;
+  const open = owned || skin.hubItem || canBuy(shop, progress, skin.id);
+  const hubPrice = hubPrices[skin.hubItem];
+  const hubCost = hubPrice ? `${hubPrice} Limecoins` : "Nur mit Limonaia";
+  const cost = skin.hubItem ? hubCost : skin.unlockLevel ? `Level ${skin.unlockLevel} schlagen` : `${skin.price} Münzen`;
   return `<button data-action="pick" data-value="${skin.id}" aria-pressed="${worn}" ${open ? "" : "disabled"}>
     <canvas data-skin="${skin.id}" width="96" height="96"></canvas>
     <span>${skin.name}</span>
@@ -85,8 +87,8 @@ function skinCard(skin, { shop, progress, player }) {
 }
 
 export function showSkins(view) {
-  const { shop, player, collection, onPlayer, onCollection, onPick, onBack } = view;
-  const skins = SKINS.filter((skin) => skin.collection === collection);
+  const { shop, player, collection, hubAvailable, onPlayer, onCollection, onPick, onBack } = view;
+  const skins = SKINS.filter((skin) => skin.collection === collection && (hubAvailable || !skin.hubItem));
   show(
     `<h2>Skins</h2>
      <p>Münzen: ${shop.coins}</p>
@@ -182,6 +184,54 @@ export function showOnlineLobby({ code, isHost, mySeat, players, setup, onChange
       leave: onLeave,
     },
   );
+}
+
+function achievementRow({ name, text, goal, value, done }) {
+  const progress = goal > 1 && !done ? ` · ${value} von ${goal}` : "";
+  return `<li class="${done ? "done" : ""}"><b>${done ? "★" : "☆"} ${name}</b><small>${text}${progress}</small></li>`;
+}
+
+const SYNC_TEXT = {
+  idle: "Der Spielstand wird abgeglichen.",
+  saved: "Dein Spielstand ist dort gesichert.",
+  offline: "Limonaia ist gerade nicht erreichbar. Dein Spielstand ist auf diesem Gerät sicher und wird später abgeglichen.",
+  unreadable: "Der Spielstand in Limonaia stammt aus einer neueren Version des Spiels. Lade die Seite neu.",
+  conflict: "Es gibt zwei verschiedene Spielstände.",
+};
+
+// hub: null, wenn das Spiel nicht auf seiner eigenen Adresse läuft, sonst { connected, status, url }.
+export function showAchievements({ achievements, hub, onConnect, onDisconnect, onBack }) {
+  const count = achievements.filter((a) => a.done).length;
+  const info = !hub
+    ? ""
+    : hub.connected
+      ? `<p>Mit Limonaia verbunden. ${SYNC_TEXT[hub.status]} <a href="${hub.url}" target="_blank" rel="noopener">Limonaia öffnen</a></p>`
+      : `<p>Verbinde dich mit Limonaia: Deine Erfolge geben dort Limecoins, beim Spielen bekommst du Sammelkarten und dein Spielstand folgt dir auf jedes Gerät.</p>`;
+  const entries = [["back", "Zurück"]];
+  // Der erste Knopf hat den Fokus. Trennen steht deshalb hinten.
+  if (hub?.connected) entries.push(["disconnect", "Verbindung trennen"]);
+  else if (hub) entries.unshift(["connect", "Mit Limonaia verbinden"]);
+  show(
+    `<h2>Erfolge</h2>
+     ${info}
+     ${buttons(entries)}
+     <p>${count} von ${achievements.length} geschafft</p>
+     <ul class="achievements">${achievements.map(achievementRow).join("")}</ul>`,
+    { connect: onConnect, disconnect: onDisconnect, back: onBack },
+  );
+}
+
+let toastTimer = 0;
+
+// Kurze Meldung über allem, auch über Menüs.
+export function showToast(text) {
+  const toast = document.getElementById("toast");
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 5000);
 }
 
 export function showDialog(title, text, entries) {

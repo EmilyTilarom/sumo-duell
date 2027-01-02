@@ -228,6 +228,20 @@ function drawPattern(ctx, pattern, r) {
       ctx.lineTo(offset * r - r, r);
       ctx.stroke();
     }
+  } else if (pattern === "slice") {
+    // Aufgeschnittene Limette als Bauch.
+    ctx.fillStyle = "#f4fbd8";
+    ellipse(ctx, 0, r * 0.2, r * 0.62, r * 0.58);
+    ctx.fill();
+    ctx.fillStyle = "#b5e35f";
+    for (let i = 0; i < 8; i += 1) {
+      const angle = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * r * 0.08, r * 0.2 + Math.sin(angle) * r * 0.08);
+      ctx.arc(0, r * 0.2, r * 0.5, angle - 0.31, angle + 0.31);
+      ctx.closePath();
+      ctx.fill();
+    }
   } else {
     const style = { pores: ["rgba(120,70,0,0.35)", 0.035], fuzz: ["rgba(40,22,10,0.5)", 0.05], seeds: ["#2a1a2e", 0.05] }[pattern];
     ctx.fillStyle = style[0];

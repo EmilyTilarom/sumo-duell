@@ -35,8 +35,8 @@ describe("Sammlungen", () => {
     }
   });
 
-  it("jeder Skin ist kaufbar, gratis oder hat eine Level-Bedingung", () => {
-    for (const skin of SKINS) expect(skin.price >= 0 || skin.unlockLevel > 0).toBe(true);
+  it("jeder Skin ist kaufbar, gratis, aus Limonaia oder hat eine Level-Bedingung", () => {
+    for (const skin of SKINS) expect(skin.price >= 0 || skin.unlockLevel > 0 || Boolean(skin.hubItem)).toBe(true);
   });
 });
 

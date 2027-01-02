@@ -31,6 +31,21 @@ Gut zu wissen:
 
 Siege bringen Münzen, schwerere Level mehr und der erste Sieg über ein Level doppelt so viele. Im Menü **Skins** kauft und wählt jeder Spieler sein Aussehen: Früchte, Countryballs und Krypto-Münzen. Zwei besondere Skins gibt es nur über die Kampagne. Das Standard-Aussehen bleibt erhalten. Die Skins verändern nur das Aussehen, nicht die Spielwerte. Die Münzen sind reine Spielwährung, ohne echtes Geld.
 
+## Erfolge und Limonaia
+
+Es gibt 12 Erfolge, zum Beispiel für jedes geschaffte Kapitel. Sie funktionieren ohne Konto und stehen im Menü **Erfolge**.
+
+Wer will, verbindet das Spiel dort mit [Limonaia](https://limonaia.moralitylime.workers.dev). Dann
+
+- zählen die Erfolge auch in Limonaia und geben dort Limecoins,
+- bringt Spielzeit Sammelkarten,
+- liegt der Spielstand (Fortschritt, Münzen, Skins) auch in Limonaia und folgt auf andere Geräte. Wurde auf zwei Geräten getrennt gespielt, fragt das Spiel, welcher Stand gilt,
+- gibt es den Skin *Limette* für Limecoins. Gekauft wird auf der Seite von Limonaia.
+
+Ohne Verbindung wird nichts an Limonaia gesendet. Die Verbindung gibt es nur auf der Adresse oben, denn nur diese ist in Limonaia eingetragen. Zum Testen gegen ein lokales Limonaia das Spiel mit `VITE_LIMONAIA_HUB` und `VITE_LIMONAIA_SITE` bauen und die Adresse dort eintragen.
+
+Die `id` eines Erfolgs und `lime-sumo` sind auch die Schlüssel in Limonaia und dürfen sich nicht mehr ändern.
+
 ## Steuerung
 
 | | Bewegen | Stoß | Stemmen | Ausweichen |
@@ -81,6 +96,9 @@ src/
     campaign.js  Level, Kapitel und Fortschritt
     opponents.js Gegner der Level 11 bis 60
     skins.js     Skins, Münzen und Kaufen
+    achievements.js Erfolge und die Zähler dafür
+    savegame.js  Spielstand als Text
+  limonaia/      Verbindung zu Limonaia: SDK (Kopie), Erfolge melden, Spielstand abgleichen
   net/           Online: Nachrichten, Host, Gast, PeerJS
 tests/           Tests und Kampfsimulation
 ```
